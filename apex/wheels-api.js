@@ -1,18 +1,6 @@
-/* ==========================================================================
-   wheels-api.js  —  Funciones comunes para todas las páginas APEX
-   Subir en: Shared Components > Static Application Files
-   Referenciar en: Shared Components > User Interface Attributes > JavaScript > File URLs
-                   #APP_FILES#wheels-api#MIN#.js     (o  #APP_FILES#wheels-api.js)
-   ========================================================================== */
 
-// 1) CAMBIAR por la URL de su servicio en Render (sin "/" al final)
 const API_BASE = 'https://wheels-alpes-api.onrender.com';
 
-/**
- * Llama a la API y devuelve el JSON. Muestra el error en APEX si algo falla.
- *   api('GET', '/conductores/1/resenas')
- *   api('POST', '/conductores/1/resenas', {...})
- */
 async function api(metodo, ruta, cuerpo) {
   const opciones = { method: metodo, headers: { 'Content-Type': 'application/json' } };
   if (cuerpo !== undefined) opciones.body = JSON.stringify(cuerpo);
@@ -25,7 +13,6 @@ async function api(metodo, ruta, cuerpo) {
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    // FastAPI devuelve {detail: "..."} o {detail: [{msg: ...}]} para errores de validación
     let msg = data.detail;
     if (Array.isArray(msg)) msg = msg.map(d => `${d.loc?.slice(-1)[0]}: ${d.msg}`).join(' | ');
     mostrarError(msg || `Error ${res.status}`);
@@ -33,26 +20,8 @@ async function api(metodo, ruta, cuerpo) {
   }
   return data;
 }
-
-// Los ids de usuario son DOCUMENTO_IDENTIDAD (texto): siempre codificarlos al armar URLs
 const enc = encodeURIComponent;
 
-/**
- * Nombres de conductores desde Oracle: { "9100000001": "Juan Garcia Ramirez", ... }
- * Las reseñas en Mongo no guardan el nombre del conductor (el $jsonSchema de la Parte 1 no lo incluye),
- * así que se toma de la tabla CONDUCTOR con el Application Process NOMBRES_CONDUCTORES:
- *   Shared Components > Application Processes > Create
- *     Name: NOMBRES_CONDUCTORES   Process Point: Ajax Callback   Type: Execute Code
- *     Source:
- *       BEGIN
- *         apex_json.open_object;
- *         FOR c IN (SELECT documento_identidad AS id, nombre || ' ' || apellidos AS nom FROM conductor) LOOP
- *           apex_json.write(c.id, c.nom);
- *         END LOOP;
- *         apex_json.close_object;
- *       END;
- *     Authorization: (ninguna) — así también funciona en páginas públicas
- */
 let _nombresConductores = null;
 async function nombresConductores() {
   if (_nombresConductores === null) {
@@ -74,8 +43,6 @@ function mostrarError(msg) {
 function mostrarOk(msg) {
   apex.message.showPageSuccess(msg);
 }
-
-// Escapa texto del usuario antes de meterlo en innerHTML (evita inyección de HTML)
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
@@ -97,14 +64,12 @@ function cargando(idContenedor) {
   document.getElementById(idContenedor).innerHTML = '<p class="wa-muted">Cargando…</p>';
 }
 
-// Llena un <select> de APEX (Select List) con opciones [{v, t}]
 function llenarSelect(itemName, opciones, textoVacio) {
   const sel = document.getElementById(itemName);
   sel.innerHTML = (textoVacio ? `<option value="">${esc(textoVacio)}</option>` : '') +
     opciones.map(o => `<option value="${esc(o.v)}">${esc(o.t)}</option>`).join('');
 }
 
-// Estilos mínimos (así no hay que subir un CSS aparte)
 (function () {
   const css = `
   .wa-card{border:1px solid #ddd;border-radius:8px;padding:12px 14px;margin-bottom:10px;background:#fff}
