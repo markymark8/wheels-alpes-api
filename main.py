@@ -1,28 +1,3 @@
-"""
-Wheels Alpes - API de reseñas y calificaciones (MongoDB)
-ISIS1511 - Entrega 3 NoSQL
-
-Arquitectura (igual al Taller 3):  MongoDB Atlas  <--  FastAPI (Render)  <--  APEX (fetch desde el navegador)
-
-Modelo de datos según el diseño de la Parte 1 (documento "Diseño de la base de datos - Partes 1a y 1b"):
-  - resenas                 : reseña pasajero -> conductor. Embebe `respuesta` y `eliminacion` (opcionales).
-                              Referencia viaje_id / conductor_id / pasajero_id (Oracle) y copia pasajero_nombre,
-                              conductor_universidad y localidad_origen_id (extended reference).
-                              El nombre del conductor NO se guarda aquí (no está en el esquema): APEX lo toma de Oracle.
-  - calificaciones_pasajero : calificación conductor -> pasajero (campo `puntuacion`, conductor_nombre obligatorio).
-  - perfiles_reputacion     : resumen precalculado por usuario y rol (patrón Computed). La API lo recalcula
-                              después de cada escritura que lo afecta (RF1, RF2, RF3, RF6, RF7, RF8).
-
-Todos los documentos cumplen los $jsonSchema de la Parte 1 (copia en schemas/validadores_parte1.json;
-additionalProperties: false, así que la API solo escribe campos definidos ahí).
-
-Identificadores compartidos con Oracle:
-  viaje_id = VIAJE.ID_VIAJE (número) ; conductor_id / pasajero_id = DOCUMENTO_IDENTIDAD (texto)
-
-Ejecutar local:    uvicorn main:app --reload
-Docs interactivas: http://localhost:8000/docs
-"""
-
 import os
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -34,7 +9,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from pymongo import ASCENDING, DESCENDING, MongoClient, ReturnDocument
-from pymongo.errors import DuplicateKeyError
+from pymongo.errors import DuplicateKeyError, OperationFailure
 
 # ---------------------------------------------------------------------------
 # Configuración
@@ -54,25 +29,37 @@ VISIBLES = [PUBLICADA, DESTACADA]  # lo que cuenta en el perfil público
 
 
 def crear_indices():
-    """Índices de integridad definidos en 1b.v. Si la Parte 1 ya los creó, create_index no hace nada."""
-    # RF1: un pasajero reseña una sola vez cada viaje
-    resenas.create_index([("viaje_id", ASCENDING), ("pasajero_id", ASCENDING)], unique=True)
-    resenas.create_index([("conductor_id", ASCENDING), ("estado", ASCENDING), ("fecha_creacion", DESCENDING)])
-    resenas.create_index([("pasajero_id", ASCENDING), ("fecha_creacion", DESCENDING)])
-    # RF6: un conductor califica una sola vez a un pasajero por viaje
-    calificaciones.create_index(
-        [("viaje_id", ASCENDING), ("conductor_id", ASCENDING), ("pasajero_id", ASCENDING)], unique=True)
-    calificaciones.create_index([("pasajero_id", ASCENDING), ("fecha_creacion", DESCENDING)])
-    # Un perfil por usuario y rol
-    perfiles.create_index([("usuario_id", ASCENDING), ("rol", ASCENDING)], unique=True)
+    """Índices de integridad definidos en 1b.v.
+    Si la Parte 1 ya creó un índice con las mismas claves (aunque con otro nombre, p. ej.
+    uq_resena_viaje_pasajero), MongoDB responde IndexOptionsConflict: se registra y se sigue,
+    porque la regla ya está garantizada por el índice existente."""
+    indices = [
+        # RF1: un pasajero reseña una sola vez cada viaje
+        (resenas, [("viaje_id", ASCENDING), ("pasajero_id", ASCENDING)], True),
+        (resenas, [("conductor_id", ASCENDING), ("estado", ASCENDING), ("fecha_creacion", DESCENDING)], False),
+        (resenas, [("pasajero_id", ASCENDING), ("fecha_creacion", DESCENDING)], False),
+        # RF6: un conductor califica una sola vez a un pasajero por viaje
+        (calificaciones, [("viaje_id", ASCENDING), ("conductor_id", ASCENDING), ("pasajero_id", ASCENDING)], True),
+        (calificaciones, [("pasajero_id", ASCENDING), ("fecha_creacion", DESCENDING)], False),
+        # Un perfil por usuario y rol
+        (perfiles, [("usuario_id", ASCENDING), ("rol", ASCENDING)], True),
+    ]
+    for coleccion, claves, unico in indices:
+        try:
+            coleccion.create_index(claves, unique=unico)
+        except OperationFailure as e:
+            if e.code in (85, 86):  # ya existe un índice equivalente creado por la Parte 1
+                print(f"[INFO] {coleccion.name}: ya existe un índice sobre {[k for k, _ in claves]} ({e.details.get('errmsg')})")
+            else:
+                print(f"[WARN] {coleccion.name}: no se pudo crear índice {claves}: {e}")
 
 
 @asynccontextmanager
 async def lifespan(_app):
     try:
         crear_indices()
-    except Exception as e:  # no tumbar la API si el usuario no tiene permisos o hay índices con otro nombre
-        print(f"[WARN] No se pudieron crear índices: {e}")
+    except Exception as e:
+        print(f"[WARN] No se pudieron revisar los índices: {e}")
     yield
 
 
@@ -80,9 +67,6 @@ app = FastAPI(title="Wheels Alpes - Reseñas API", version="2.0", lifespan=lifes
 app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["*"], allow_headers=["*"])
 
 
-# ---------------------------------------------------------------------------
-# Utilidades
-# ---------------------------------------------------------------------------
 def ahora():
     return datetime.now(timezone.utc)
 
@@ -139,12 +123,6 @@ def r2(x):
     return round(x, 2) if x is not None else None
 
 
-# ---------------------------------------------------------------------------
-# perfiles_reputacion (patrón Computed)
-# Se recalcula desde los documentos fuente en vez de sumar/restar: así nunca queda
-# desalineado aunque una operación falle a mitad de camino. Cuesta poco porque usa
-# el índice por conductor_id / pasajero_id.
-# ---------------------------------------------------------------------------
 def _distribucion(coleccion, match, campo):
     dist = {str(i): 0 for i in range(1, 6)}
     for d in coleccion.aggregate([{"$match": match}, {"$group": {"_id": f"${campo}", "n": {"$sum": 1}}}]):
@@ -169,7 +147,7 @@ def recalcular_perfil_conductor(conductor_id: str) -> dict:
     perfil = {
         "usuario_id": conductor_id,
         "rol": "conductor",
-        # el esquema exige un número 0-5: sin reseñas se guarda 0 (total_calificaciones = 0 lo distingue)
+        # el esquema exige un número 0-5: sin reseñas se guarda 0 
         "promedio_calificacion": r2(a["suma"] / a["visibles"]) if a["visibles"] else 0.0,
         "total_calificaciones": a["visibles"],
         "total_respuestas": a["respuestas"],
@@ -212,21 +190,17 @@ def recalcular_todos_los_perfiles() -> dict:
 
 def leer_perfil(usuario_id: str, rol: str) -> dict:
     p = perfiles.find_one({"usuario_id": usuario_id, "rol": rol}, {"_id": 0})
-    if not p:  # aún no existe (usuario sin reseñas): se calcula en el momento
+    if not p:
         p = recalcular_perfil_conductor(usuario_id) if rol == "conductor" else recalcular_perfil_pasajero(usuario_id)
     return limpiar(p)
 
 
-# ---------------------------------------------------------------------------
-# Modelos de entrada
-# ---------------------------------------------------------------------------
-# Límites iguales a los del $jsonSchema: el error sale claro en la API (422) y no como "Document failed validation"
 class ResenaIn(BaseModel):
     viaje_id: int = Field(ge=1)
     pasajero_id: str = Field(min_length=1, max_length=15)
     pasajero_nombre: str = Field(min_length=1, max_length=100)
     conductor_universidad: Optional[str] = Field(default=None, min_length=1, max_length=100)  # CONDUCTOR.UNIVERSIDAD
-    localidad_origen_id: Optional[int] = None       # VIAJE.ID_LOCALIDAD (RFC1, promedio zonal RFC3)
+    localidad_origen_id: Optional[int] = None 
     calificacion: int = Field(ge=1, le=5)
     comentario: str = Field(min_length=1, max_length=1000)
 
@@ -254,15 +228,12 @@ class RespuestaIn(BaseModel):
 class CalificacionIn(BaseModel):
     viaje_id: int = Field(ge=1)
     conductor_id: str = Field(min_length=1, max_length=15)
-    conductor_nombre: str = Field(min_length=1, max_length=100)   # obligatorio en el esquema
+    conductor_nombre: str = Field(min_length=1, max_length=100)
     puntuacion: int = Field(ge=1, le=5)
     comentario: Optional[str] = Field(default=None, max_length=200)
 
 
-# ---------------------------------------------------------------------------
-# Salud / administración
-# ---------------------------------------------------------------------------
-@app.get("/")
+@app.api_route("/", methods=["GET", "HEAD"])
 def raiz():
     return {"ok": True, "servicio": "Wheels Alpes - Reseñas", "docs": "/docs"}
 
@@ -279,9 +250,6 @@ def admin_recalcular():
     return recalcular_todos_los_perfiles()
 
 
-# ===========================================================================
-# PASAJERO
-# ===========================================================================
 
 # RF1 - Crear reseña. "Viaje completado en el que ambos participaron" se valida en APEX/Oracle
 # (VIAJE + SOLICITUD); "no reseñado antes" lo garantiza el índice único (viaje_id, pasajero_id).
@@ -331,8 +299,6 @@ def eliminar_resena_pasajero(resena_id: str, pasajero_id: str = Query(...)):
     recalcular_perfil_conductor(doc["conductor_id"])
     return limpiar(nuevo)
 
-
-# Perfil público del conductor (lee el resumen precalculado: una sola consulta)
 @app.get("/conductores/{conductor_id}/perfil")
 def perfil_conductor(conductor_id: str):
     return leer_perfil(conductor_id, "conductor")
@@ -357,7 +323,6 @@ def resenas_publicas(
             "paginas": (total + tamano - 1) // tamano, "resenas": limpiar(docs)}
 
 
-# Votar "útil" (alimenta el orden por utilidad de RF4)
 @app.post("/resenas/{resena_id}/util")
 def marcar_util(resena_id: str):
     nuevo = resenas.find_one_and_update(
@@ -377,14 +342,10 @@ def historial_pasajero(pasajero_id: str):
         d["tiene_respuesta"] = bool(d.get("respuesta"))
     return limpiar(docs)
 
-
-# Viajes ya reseñados por el pasajero (para quitarlos del selector en APEX)
 @app.get("/pasajeros/{pasajero_id}/viajes-resenados")
 def viajes_resenados(pasajero_id: str):
     return resenas.distinct("viaje_id", {"pasajero_id": pasajero_id})
 
-
-# Perfil público del pasajero (RF6: "la calificación es visible en el perfil público del pasajero")
 @app.get("/pasajeros/{pasajero_id}/calificaciones")
 def calificaciones_pasajero(pasajero_id: str, limite: int = Query(10, ge=1, le=100)):
     docs = list(calificaciones.find({"pasajero_id": pasajero_id}).sort("fecha_creacion", DESCENDING).limit(limite))
@@ -410,8 +371,6 @@ def calificar_pasajero(pasajero_id: str, c: CalificacionIn):
     recalcular_perfil_pasajero(pasajero_id)
     return limpiar(doc)
 
-
-# Pares (viaje, pasajero) ya calificados por el conductor (para filtrar el selector en APEX)
 @app.get("/conductores/{conductor_id}/calificaciones-hechas")
 def calificaciones_hechas(conductor_id: str):
     return list(calificaciones.find({"conductor_id": conductor_id}, {"_id": 0, "viaje_id": 1, "pasajero_id": 1}))
@@ -480,8 +439,9 @@ def historial_conductor(conductor_id: str, orden: Literal["fecha", "calificacion
 
 
 # ===========================================================================
-# CONSULTAS (RFC) - reemplazar por los pipelines finales de la Parte 4
+# CONSULTAS (RFC) - 
 # ===========================================================================
+=================================================
 
 # RFC1 - Top 10 conductores por calificación promedio en un período (filtro por localidad de origen)
 @app.get("/consultas/top-conductores")
@@ -498,8 +458,6 @@ def top_conductores(desde: Optional[str] = None, hasta: Optional[str] = None,
             "total_resenas": {"$sum": 1},
             "viajes": {"$addToSet": "$viaje_id"},
         }},
-        # viajes_completados = viajes distintos con reseña en el período. Si se necesitan TODOS los
-        # viajes completados (incluso sin reseña), ese conteo sale de Oracle (VIAJE).
         {"$project": {"_id": 0, "conductor_id": "$_id", "promedio": 1,
                       "total_resenas": 1, "viajes_completados": {"$size": "$viajes"}}},
         {"$sort": {"promedio": -1, "total_resenas": -1}},
@@ -526,9 +484,8 @@ def evolucion(conductor_id: str, anio: int = Query(..., ge=2000, le=2100)):
              "total": por_mes[m]["total"] if m in por_mes else 0} for m in range(1, 13)]
 
 
-# RFC3 - Comparativo de conductores de una universidad vs. promedio zonal
-# Promedio zonal de un conductor = promedio de las localidades donde opera, ponderado por sus reseñas
-# (un conductor puede salir de varias localidades).
+# RFC3 - Comparativo de conductores de una universidad vs. promedio zona#
+=========================================================================================================================================================
 @app.get("/consultas/universidad")
 def comparativo_universidad(universidad: str):
     visibles = {"estado": {"$in": VISIBLES}}
@@ -562,8 +519,6 @@ def comparativo_universidad(universidad: str):
         })
     return filas
 
-
-# Valores presentes en Mongo (por si se quieren usar en filtros; en APEX es mejor la LOV de Oracle)
 @app.get("/catalogos")
 def catalogos():
     return {"localidades": sorted(z for z in resenas.distinct("localidad_origen_id") if z is not None),
