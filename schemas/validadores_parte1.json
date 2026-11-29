@@ -1,0 +1,310 @@
+{
+  "calificaciones_pasajero": {
+    "$jsonSchema": {
+      "bsonType": "object",
+      "required": [
+        "viaje_id",
+        "conductor_id",
+        "pasajero_id",
+        "conductor_nombre",
+        "puntuacion",
+        "fecha_creacion"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "_id": {
+          "bsonType": "objectId"
+        },
+        "viaje_id": {
+          "bsonType": [
+            "int",
+            "long"
+          ],
+          "minimum": 1
+        },
+        "conductor_id": {
+          "bsonType": "string",
+          "minLength": 1,
+          "maxLength": 15
+        },
+        "pasajero_id": {
+          "bsonType": "string",
+          "minLength": 1,
+          "maxLength": 15
+        },
+        "conductor_nombre": {
+          "bsonType": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "puntuacion": {
+          "bsonType": "int",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "comentario": {
+          "bsonType": "string",
+          "maxLength": 200,
+          "description": "Opcional y breve"
+        },
+        "fecha_creacion": {
+          "bsonType": "date"
+        }
+      }
+    }
+  },
+  "resenas": {
+    "$and": [
+      {
+        "$jsonSchema": {
+          "bsonType": "object",
+          "required": [
+            "viaje_id",
+            "conductor_id",
+            "pasajero_id",
+            "pasajero_nombre",
+            "calificacion",
+            "comentario",
+            "estado",
+            "utilidad",
+            "fecha_creacion"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "_id": {
+              "bsonType": "objectId"
+            },
+            "viaje_id": {
+              "bsonType": [
+                "int",
+                "long"
+              ],
+              "minimum": 1,
+              "description": "ID_VIAJE en Oracle"
+            },
+            "conductor_id": {
+              "bsonType": "string",
+              "minLength": 1,
+              "maxLength": 15,
+              "description": "DOCUMENTO_IDENTIDAD del conductor en Oracle"
+            },
+            "pasajero_id": {
+              "bsonType": "string",
+              "minLength": 1,
+              "maxLength": 15,
+              "description": "DOCUMENTO_IDENTIDAD del pasajero en Oracle"
+            },
+            "pasajero_nombre": {
+              "bsonType": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "conductor_universidad": {
+              "bsonType": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "localidad_origen_id": {
+              "bsonType": [
+                "int",
+                "long"
+              ],
+              "description": "ID_LOCALIDAD del viaje (zona de origen)"
+            },
+            "calificacion": {
+              "bsonType": "int",
+              "minimum": 1,
+              "maximum": 5,
+              "description": "Estrellas 1 a 5"
+            },
+            "comentario": {
+              "bsonType": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "estado": {
+              "enum": [
+                "publicada",
+                "eliminada",
+                "destacada"
+              ]
+            },
+            "utilidad": {
+              "bsonType": [
+                "int",
+                "long"
+              ],
+              "minimum": 0,
+              "description": "Votos de utilidad"
+            },
+            "fecha_creacion": {
+              "bsonType": "date"
+            },
+            "fecha_edicion": {
+              "bsonType": "date"
+            },
+            "respuesta": {
+              "bsonType": "object",
+              "required": [
+                "texto",
+                "fecha"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "texto": {
+                  "bsonType": "string",
+                  "minLength": 1,
+                  "maxLength": 500
+                },
+                "fecha": {
+                  "bsonType": "date"
+                },
+                "fecha_edicion": {
+                  "bsonType": "date"
+                }
+              }
+            },
+            "eliminacion": {
+              "bsonType": "object",
+              "required": [
+                "eliminada_por",
+                "fecha"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "eliminada_por": {
+                  "enum": [
+                    "pasajero",
+                    "conductor"
+                  ]
+                },
+                "fecha": {
+                  "bsonType": "date"
+                },
+                "motivo": {
+                  "bsonType": "string",
+                  "maxLength": 300
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "$or": [
+          {
+            "estado": {
+              "$ne": "eliminada"
+            }
+          },
+          {
+            "eliminacion": {
+              "$exists": true
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "perfiles_reputacion": {
+    "$jsonSchema": {
+      "bsonType": "object",
+      "required": [
+        "usuario_id",
+        "rol",
+        "promedio_calificacion",
+        "total_calificaciones",
+        "ultima_actualizacion"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "_id": {
+          "bsonType": "objectId"
+        },
+        "usuario_id": {
+          "bsonType": "string",
+          "minLength": 1,
+          "maxLength": 15
+        },
+        "rol": {
+          "enum": [
+            "conductor",
+            "pasajero"
+          ]
+        },
+        "promedio_calificacion": {
+          "bsonType": [
+            "double",
+            "int"
+          ],
+          "minimum": 0,
+          "maximum": 5
+        },
+        "total_calificaciones": {
+          "bsonType": [
+            "int",
+            "long"
+          ],
+          "minimum": 0
+        },
+        "total_respuestas": {
+          "bsonType": [
+            "int",
+            "long"
+          ],
+          "minimum": 0
+        },
+        "total_eliminadas": {
+          "bsonType": [
+            "int",
+            "long"
+          ],
+          "minimum": 0
+        },
+        "distribucion": {
+          "bsonType": "object",
+          "properties": {
+            "1": {
+              "bsonType": [
+                "int",
+                "long"
+              ],
+              "minimum": 0
+            },
+            "2": {
+              "bsonType": [
+                "int",
+                "long"
+              ],
+              "minimum": 0
+            },
+            "3": {
+              "bsonType": [
+                "int",
+                "long"
+              ],
+              "minimum": 0
+            },
+            "4": {
+              "bsonType": [
+                "int",
+                "long"
+              ],
+              "minimum": 0
+            },
+            "5": {
+              "bsonType": [
+                "int",
+                "long"
+              ],
+              "minimum": 0
+            }
+          }
+        },
+        "ultima_actualizacion": {
+          "bsonType": "date"
+        }
+      }
+    }
+  }
+}
