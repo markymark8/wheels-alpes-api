@@ -1,13 +1,4 @@
-/* ==========================================================================
-   PÁGINA 102 — Mis reseñas  (RF5 consultar, RF2 editar, RF3 eliminar)   [rol: pasajero]
-   --------------------------------------------------------------------------
-   Página: Security > Authorization Scheme = IS_PASAJERO
-   Región "Mis reseñas" (Static Content), Source > HTML:
-       <div id="mis-resenas"></div>
-   Page > JavaScript > Function and Global Variable Declaration:  TODO ESTE ARCHIVO
-   Page > JavaScript > Execute when Page Loads:                   cargarMisResenas();
-   (No necesita items: editar/eliminar se hace con botones dentro de cada tarjeta)
-   ========================================================================== */
+
 
 const USUARIO_ID = '&G_DOCUMENTO.';
 
