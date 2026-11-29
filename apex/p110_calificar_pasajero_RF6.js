@@ -1,34 +1,3 @@
-/* ==========================================================================
-   PÁGINA 110 — Calificar pasajero  (RF6)   [rol: conductor]
-   --------------------------------------------------------------------------
-   Página: Security > Authorization Scheme = IS_CONDUCTOR   (ya existe en la app de la Entrega 2)
-   Solo aparecen pasajeros con SOLICITUD ACEPTADA en viajes COMPLETADOS del conductor.
-   Items:
-     P110_VIAJE_PASAJERO  Select List. LOV SQL (columnas verificadas contra los scripts de la Entrega 2).
-       El valor de retorno junta viaje y pasajero: "id_viaje:documento_pasajero"
-         SELECT TO_CHAR(v.fecha_hora_salida, 'YYYY-MM-DD HH24:MI') || ' · ' || l.nombre
-                || ' · ' || p.nombre || ' ' || p.apellidos   AS d,
-                v.id_viaje || ':' || p.documento_identidad   AS r
-         FROM   viaje v
-         JOIN   carro     k ON k.placa = v.placa
-         JOIN   solicitud s ON s.id_viaje = v.id_viaje
-         JOIN   pasajero  p ON p.documento_identidad = s.documento_identidad
-         LEFT JOIN localidad l ON l.id_localidad = v.id_localidad
-         WHERE  k.documento_identidad = :G_DOCUMENTO        -- conductor logueado
-         AND    s.estado = 'ACEPTADA'
-         AND    v.estado = 'COMPLETADO'
-         ORDER  BY v.fecha_hora_salida DESC
-     P110_PUNTUACION  Radio Group / Select List: 5;5,4;4,3;3,2;2,1;1
-     P110_COMENTARIO  Textarea (opcional, máx. 200 — límite del esquema)
-     P110_CONDUCTOR_NOMBRE  Hidden. Source SQL Query (single value):
-         SELECT nombre || ' ' || apellidos FROM conductor WHERE documento_identidad = :G_DOCUMENTO
-   Región "Perfil del pasajero" (Static Content) HTML:  <div id="calif-pasajero"></div>
-   Botón CALIFICAR -> DA Click -> Execute JS:            calificarPasajero();
-   DA Change en P110_VIAJE_PASAJERO -> Execute JS:        verPerfilPasajero();
-   Page > JavaScript > Function and Global Variable Declaration:  TODO ESTE ARCHIVO
-   Page > JavaScript > Execute when Page Loads:                   iniciarP110();
-   ========================================================================== */
-
 const USUARIO_ID = '&G_DOCUMENTO.';
 
 async function iniciarP110() {
@@ -58,7 +27,7 @@ async function calificarPasajero() {
   iniciarP110();
 }
 
-// Perfil público del pasajero (RF6: "la calificación es visible en el perfil público del pasajero")
+// RF6: "la calificación es visible en el perfil público del pasajero
 async function verPerfilPasajero() {
   const par = apex.item('P110_VIAJE_PASAJERO').getValue();
   const cont = document.getElementById('calif-pasajero');
