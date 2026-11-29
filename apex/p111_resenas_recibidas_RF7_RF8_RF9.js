@@ -1,16 +1,3 @@
-/* ==========================================================================
-   PÁGINA 111 — Reseñas recibidas  (RF9 consultar, RF7 responder, RF8 eliminar, destacar)  [rol: conductor]
-   --------------------------------------------------------------------------
-   Página: Security > Authorization Scheme = IS_CONDUCTOR
-   Items:
-     P111_ORDEN      Select List estática: Fecha;fecha,Calificación;calificacion
-     P111_DIRECCION  Select List estática: Descendente;desc,Ascendente;asc
-   Región "Reseñas recibidas" (Static Content) HTML:   <div id="recibidas"></div>
-   DA Change en P111_ORDEN, P111_DIRECCION -> Execute JS:  cargarRecibidas();
-   Page > JavaScript > Function and Global Variable Declaration:  TODO ESTE ARCHIVO
-   Page > JavaScript > Execute when Page Loads:                   cargarRecibidas();
-   ========================================================================== */
-
 const USUARIO_ID = '&G_DOCUMENTO.';
 
 async function cargarRecibidas() {
@@ -74,7 +61,7 @@ async function eliminar(id) {
   cargarRecibidas();
 }
 
-// Estado "destacada" (RF9)
+// RF9
 async function destacar(id) {
   await api('PUT', `/resenas/${id}/destacar`, { conductor_id: USUARIO_ID });
   cargarRecibidas();
