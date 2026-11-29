@@ -26,12 +26,12 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import main  # noqa: E402  (usa MONGO_URI / DB_NAME del entorno y la lógica de perfiles de la API)
+import main
 
 random.seed(2026)
 db = main.db
 
-# ---- Listas idénticas a poblacion.sql (índices de PL/SQL empiezan en 1) ----
+# Misma lista que usamos en el SQL de la entrega pasada
 LOC = ['Usaquen', 'Chapinero', 'Suba', 'Engativa', 'Fontibon', 'Kennedy', 'Teusaquillo', 'Barrios Unidos']
 NOM = ['Juan', 'Maria', 'Carlos', 'Laura', 'Andres', 'Camila', 'Santiago', 'Valentina', 'Daniel', 'Sofia',
        'Felipe', 'Isabela', 'Sebastian', 'Daniela', 'Nicolas', 'Paula', 'Mateo', 'Carolina', 'David', 'Natalia']
@@ -41,7 +41,7 @@ UNIV = ['Universidad de los Andes', 'Pontificia Universidad Javeriana', 'Univers
         'Universidad del Rosario', 'Universidad Externado']
 
 
-def pl(lista, i):  # acceso 1-indexado como en PL/SQL
+def pl(lista, i): 
     return lista[i - 1]
 
 
@@ -60,7 +60,7 @@ def viajes_completados():
     """{id_viaje: {conductor, localidad, fecha}} para los viajes COMPLETADO de poblacion.sql."""
     out = {}
     for c in range(1, 21):
-        for t in range(0, 4):  # t <= 3  -> COMPLETADO
+        for t in range(0, 4):
             vid = 1000 + (c - 1) * 6 + t + 1
             dias = t * 14 + c % 7
             horas = 6 + c % 6
@@ -73,10 +73,10 @@ def solicitudes_aceptadas(viajes):
     """[(id_viaje, p)] con solicitud ACEPTADA sobre viajes completados (lógica de poblacion.sql)."""
     pares = []
     for c in range(1, 21):
-        for k in range(0, 15):  # k <= 14 -> ACEPTADA, v_t = MOD(k,5)
+        for k in range(0, 15):
             t = k % 5
             vid = 1000 + (c - 1) * 6 + t + 1
-            if vid in viajes:  # t = 4 es PROGRAMADO: no cuenta
+            if vid in viajes:
                 pares.append((vid, (((c - 1) * 7 + k) % 150) + 1))
     return pares
 
@@ -100,14 +100,14 @@ def main_seed():
 
     viajes = viajes_completados()
     pares = solicitudes_aceptadas(viajes)
-    sesgo = {c: random.uniform(-1.2, 0.8) for c in range(1, 21)}  # "nivel" de reputación por conductor
+    sesgo = {c: random.uniform(-1.2, 0.8) for c in range(1, 21)}
 
     resenas, califs = [], []
     for vid, p in pares:
         v = viajes[vid]
         cond, pas = conductor(v["c"]), pasajero(p)
 
-        if random.random() < 0.8:  # ~20% queda sin reseña -> se puede probar RF1 en vivo
+        if random.random() < 0.8:
             cal = max(1, min(5, round(random.gauss(4 + sesgo[v["c"]], 0.9))))
             creada = v["fecha"] + timedelta(hours=random.randint(2, 72))
             r = {
@@ -131,7 +131,7 @@ def main_seed():
                 r["estado"] = "destacada"
             resenas.append(r)
 
-        if random.random() < 0.75:  # ~25% sin calificar -> se puede probar RF6 en vivo
+        if random.random() < 0.75:
             c = {"viaje_id": vid, "conductor_id": cond["id"], "conductor_nombre": cond["nombre"],
                  "pasajero_id": pas["id"], "puntuacion": random.choice([3, 4, 4, 5, 5, 5]),
                  "fecha_creacion": v["fecha"] + timedelta(hours=random.randint(2, 48))}
@@ -146,8 +146,7 @@ def main_seed():
     n = main.recalcular_todos_los_perfiles()
     print(f"{len(pares)} pares viaje-pasajero válidos en Oracle -> {len(resenas)} reseñas, "
           f"{len(califs)} calificaciones; perfiles: {n['conductores']} conductores, {n['pasajeros']} pasajeros")
-
-    # Usuarios útiles para probar en APEX
+  
     pendientes = [(vid, p) for vid, p in pares
                   if not any(r["viaje_id"] == vid and r["pasajero_id"] == pasajero(p)["id"] for r in resenas)]
     if pendientes:
