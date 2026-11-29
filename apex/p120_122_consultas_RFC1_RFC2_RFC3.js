@@ -1,22 +1,3 @@
-/* ==========================================================================
-   PÁGINAS 120, 121 y 122 — Consultas RFC1, RFC2, RFC3
-   Cada sección es una página distinta: copie en cada página SOLO su bloque.
-   El enunciado no restringe estas consultas a un rol: se dejan para cualquier usuario autenticado
-   (Authorization: "Must Not Be Public User"). Si el grupo decide otra cosa, usar IS_ADMIN.
-   ========================================================================== */
-
-
-/* --------------------------------------------------------------------------
-   PÁGINA 120 — RFC1: Top 10 conductores por calificación (filtro por localidad de origen)
-   Items:
-     P120_DESDE, P120_HASTA  Date Picker, Format Mask  YYYY-MM-DD
-     P120_LOCALIDAD         Select List. LOV SQL (Oracle):
-         SELECT nombre AS d, id_localidad AS r FROM localidad ORDER BY nombre
-       Display Null Value: Sí ("- Todas las localidades -")
-   Región HTML:  <div id="top-conductores"></div>
-   Botón CONSULTAR -> DA Click -> Execute JS:  cargarTop();
-   Execute when Page Loads:  cargarTop();
-   -------------------------------------------------------------------------- */
 async function cargarTop() {
   const p = new URLSearchParams();
   const desde = apex.item('P120_DESDE').getValue(), hasta = apex.item('P120_HASTA').getValue();
@@ -34,16 +15,6 @@ async function cargarTop() {
     </table>` : '<p>No hay datos para ese período.</p>';
 }
 
-
-/* --------------------------------------------------------------------------
-   PÁGINA 121 — RFC2: Evolución mensual de un conductor
-   Page > JavaScript > File URLs:   https://cdn.jsdelivr.net/npm/chart.js
-   Items:
-     P121_CONDUCTOR_ID  Select List con la misma LOV de conductores de la página 100
-     P121_ANIO          Number Field. Default (PL/SQL Expression): TO_CHAR(SYSDATE,'YYYY')
-   Región HTML:  <canvas id="grafico-evolucion" height="110"></canvas><div id="tabla-evolucion"></div>
-   Botón CONSULTAR -> DA Click -> Execute JS:  cargarEvolucion();
-   -------------------------------------------------------------------------- */
 const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 let graficoEvolucion;
 
@@ -70,15 +41,6 @@ async function cargarEvolucion() {
     <tr>${data.map(m => `<td>${m.promedio ?? '-'}<br><span class="wa-muted">${m.total} reseñas</span></td>`).join('')}</tr></table>`;
 }
 
-
-/* --------------------------------------------------------------------------
-   PÁGINA 122 — RFC3: Comparativo de conductores por universidad
-   Items:
-     P122_UNIVERSIDAD  Select List. LOV SQL (Oracle):
-         SELECT DISTINCT universidad AS d, universidad AS r FROM conductor ORDER BY 1
-   Región HTML:  <div id="comparativo"></div>
-   DA Change en P122_UNIVERSIDAD -> Execute JS:  cargarComparativo();
-   -------------------------------------------------------------------------- */
 async function cargarComparativo() {
   const uni = apex.item('P122_UNIVERSIDAD').getValue();
   if (!uni) return;
