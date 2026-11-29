@@ -1,24 +1,3 @@
-/* ==========================================================================
-   PÁGINA 100 — Perfil público del conductor  (RF4, muestra también la respuesta de RF7)
-   --------------------------------------------------------------------------
-   Página:  Security > Authentication = "Page Is Public"  (RF4: cualquiera, incluso sin cuenta)
-   Items:
-     P100_CONDUCTOR_ID  Select List. LOV SQL sobre Oracle:
-         SELECT c.nombre || ' ' || c.apellidos AS d,
-                c.documento_identidad          AS r
-         FROM   conductor c
-         ORDER  BY 1
-       (Si se llega desde otra página, pasar P100_CONDUCTOR_ID por URL)
-     P100_ORDEN         Select List, LOV estática:  Más recientes;fecha,Más útiles;utilidad
-   Región "Reseñas" (Static Content), Source > HTML:
-       <div id="resumen-conductor"></div>
-       <div id="resenas-container"></div>
-       <div class="wa-pag" id="paginacion"></div>
-   Page > JavaScript > Function and Global Variable Declaration:  TODO ESTE ARCHIVO
-   Page > JavaScript > Execute when Page Loads:                   iniciarP100();
-   Dynamic Action: Change en P100_CONDUCTOR_ID, P100_ORDEN -> Execute JS:  pagina = 1; cargarResenas();
-   ========================================================================== */
-
 let pagina = 1;
 
 function iniciarP100() {
@@ -31,7 +10,6 @@ async function cargarResenas() {
   const orden = apex.item('P100_ORDEN').getValue() || 'fecha';
   cargando('resenas-container');
 
-  // Resumen precalculado (perfiles_reputacion): una sola lectura, como se definió en el diseño
   api('GET', `/conductores/${enc(conductorId)}/perfil`).then(p => {
     const dist = p.distribucion || {};
     document.getElementById('resumen-conductor').innerHTML = p.promedio_calificacion
