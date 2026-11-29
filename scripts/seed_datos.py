@@ -1,25 +1,4 @@
-"""
-Datos de prueba para MongoDB CONSISTENTES con la base Oracle de la Entrega 2.
 
-Reproduce exactamente la lógica de `sqlscripts/poblacion.sql` del repositorio del grupo:
-  - 20 conductores  (DOCUMENTO_IDENTIDAD 9100000001 … 9100000020) con su nombre y universidad
-  - 150 pasajeros   (9200000001 … 9200000150)
-  - 8 localidades   (1 Usaquen … 8 Barrios Unidos)
-  - viajes 1001…1120; los 4 primeros de cada conductor están COMPLETADOS (agosto–octubre 2026)
-  - solicitudes ACEPTADAS sobre esos viajes completados
-Solo se crean reseñas y calificaciones para pares (viaje, pasajero) que en Oracle tienen
-viaje COMPLETADO + solicitud ACEPTADA, así que las páginas APEX que cruzan con Oracle funcionan.
-
-Cumple los $jsonSchema de la Parte 1 (schemas/validadores_parte1.json): viaje_id, DOCUMENTO_IDENTIDAD como
-texto, respuesta/eliminacion embebidas, `puntuacion` + `conductor_nombre` en calificaciones_pasajero (la reseña
-no guarda el nombre del conductor) y perfiles_reputacion precalculados.
-
-Deja SIN reseñar algunos viajes para que se pueda probar RF1/RF6 en vivo desde APEX.
-
-Uso:
-    export MONGO_URI="mongodb+srv://..."      (Windows PowerShell: $env:MONGO_URI="...")
-    python scripts/seed_datos.py --borrar     # vacía las 3 colecciones y las vuelve a llenar
-"""
 import random
 import sys
 from datetime import datetime, timedelta, timezone
